@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feature Flag Dashboard</title>
+
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .card {
+            background: white;
+            max-width: 500px;
+            margin: 20px auto;
+            padding: 24px;
+            border-radius: 12px;
+        }
+
+        button {
+            background: #64748b;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Feature Flag Dashboard</h1>
+
+    <div class="card">
+        <h2>Feature Flags</h2>
+        <p>Dark Mode: OFF</p>
+        <p>New Dashboard: OFF</p>
+        <p>Beta Feature: OFF</p>
+        <p>New Button: OFF</p>
+    </div>
+
+    <div class="card">
+        <h2>A/B Testing</h2>
+        <p>Variant A</p>
+        <button>시작하기</button>
+    </div>
+
+    <div class="card">
+        <h2>Canary Rollout</h2>
+        <p>Rollout: 0%</p>
+    </div>
+</body>
+</html>
