@@ -2,6 +2,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { getFeatureFlags } = require('./src/featureFlags');
+
 const PORT = process.env.PORT || 3000;
 
 const server = http.createServer((req, res) => {
@@ -15,6 +17,23 @@ const server = http.createServer((req, res) => {
         return res.end(JSON.stringify({
             status: 'healthy',
             version: '1.0.0'
+        }));
+    }
+
+    if (url.pathname === '/api/features') {
+        const user = {
+            id: url.searchParams.get('userId') || 'guest',
+            group: url.searchParams.get('group') || 'normal'
+        };
+
+        res.writeHead(200, {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store'
+        });
+
+        return res.end(JSON.stringify({
+            user,
+            flags: getFeatureFlags(user)
         }));
     }
 
