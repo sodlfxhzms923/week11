@@ -31,20 +31,19 @@ const server = http.createServer(async (req, res) => {
         });
     }
 
-    if (url.pathname === '/api/features') {
-        const user = {
-            id: url.searchParams.get('userId') || 'guest',
-            group: url.searchParams.get('group') || 'normal'
-        };
+   if (url.pathname === '/api/health') {
+    const rollout = getRolloutPercent();
 
-        return json(res, {
-            user,
-            flags: getFeatureFlags(user),
-            variant: getVariant(user.id),
-            rollout: getRolloutPercent()
-        });
-    }
+    const unhealthy =
+        process.env.NODE_ENV === 'test' &&
+        Number(process.env.CANARY_FAIL_AT) === rollout;
 
+    return json(res, {
+        status: unhealthy ? 'unhealthy' : 'healthy',
+        version: '1.0.0',
+        rollout
+    }, unhealthy ? 503 : 200);
+}
     if (
         url.pathname === '/api/events' &&
         req.method === 'POST'
