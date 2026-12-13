@@ -1,0 +1,14 @@
+{
+  "name": "week11",
+  "version": "1.0.0",
+  "description": "Feature Flags, A/B Testing and Canary Rollout",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}
