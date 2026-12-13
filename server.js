@@ -3,21 +3,31 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { getFeatureFlags } = require('./src/featureFlags');
+const { getVariant } = require('./src/experiment');
+const {
+    trackEvent,
+    getStatistics
+} = require('./src/analytics');
 
 const PORT = process.env.PORT || 3000;
 
-const server = http.createServer((req, res) => {
+function json(res, data, status = 200) {
+    res.writeHead(status, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+    });
+
+    res.end(JSON.stringify(data));
+}
+
+const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
 
     if (url.pathname === '/api/health') {
-        res.writeHead(200, {
-            'Content-Type': 'application/json'
-        });
-
-        return res.end(JSON.stringify({
+        return json(res, {
             status: 'healthy',
             version: '1.0.0'
-        }));
+        });
     }
 
     if (url.pathname === '/api/features') {
@@ -26,15 +36,58 @@ const server = http.createServer((req, res) => {
             group: url.searchParams.get('group') || 'normal'
         };
 
-        res.writeHead(200, {
-            'Content-Type': 'application/json',
-            'Cache-Control': 'no-store'
-        });
-
-        return res.end(JSON.stringify({
+        return json(res, {
             user,
-            flags: getFeatureFlags(user)
-        }));
+            flags: getFeatureFlags(user),
+            variant: getVariant(user.id)
+        });
+    }
+
+    if (
+        url.pathname === '/api/events' &&
+        req.method === 'POST'
+    ) {
+        try {
+            let body = '';
+
+            for await (const chunk of req) {
+                body += chunk;
+
+                if (Buffer.byteLength(body) > 4096) {
+                    return json(res, {
+                        error: 'Payload too large'
+                    }, 413);
+                }
+            }
+
+            const { userId, eventType } = JSON.parse(body);
+
+            if (
+                typeof userId !== 'string' ||
+                !userId.trim() ||
+                userId.length > 100
+            ) {
+                return json(res, {
+                    error: 'Invalid user ID'
+                }, 400);
+            }
+
+            const event = trackEvent(userId, eventType);
+
+            return json(res, {
+                success: true,
+                event
+            }, 201);
+
+        } catch {
+            return json(res, {
+                error: 'Invalid event'
+            }, 400);
+        }
+    }
+
+    if (url.pathname === '/api/statistics') {
+        return json(res, getStatistics());
     }
 
     if (url.pathname === '/') {
