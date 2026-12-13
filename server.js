@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { getRolloutPercent } = require('./src/canary');
 
 const { getFeatureFlags } = require('./src/featureFlags');
 const { getVariant } = require('./src/experiment');
@@ -39,7 +40,8 @@ const server = http.createServer(async (req, res) => {
         return json(res, {
             user,
             flags: getFeatureFlags(user),
-            variant: getVariant(user.id)
+            variant: getVariant(user.id),
+            rollout: getRolloutPercent()
         });
     }
 
