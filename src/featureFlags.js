@@ -1,3 +1,8 @@
+const {
+    getRolloutPercent,
+    isCanaryUser
+} = require('./canary');
+
 function isEnabled(value) {
     return String(value).toLowerCase() === 'true';
 }
@@ -20,7 +25,12 @@ function getFeatureFlags(user = {}, env = process.env) {
         BETA_FEATURE:
             isEnabled(env.BETA_FEATURE) && isBetaUser,
 
-        NEW_BUTTON: isEnabled(env.NEW_BUTTON)
+        NEW_BUTTON:
+            isEnabled(env.NEW_BUTTON) &&
+            isCanaryUser(
+                user.id || 'guest',
+                getRolloutPercent(env)
+            )
     };
 }
 
