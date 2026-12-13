@@ -1,10 +1,11 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { getRolloutPercent } = require('./src/canary');
 
 const { getFeatureFlags } = require('./src/featureFlags');
 const { getVariant } = require('./src/experiment');
+const { getRolloutPercent } = require('./src/canary');
+
 const {
     trackEvent,
     getStatistics
@@ -24,26 +25,38 @@ function json(res, data, status = 200) {
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
 
+    // Health Check API
     if (url.pathname === '/api/health') {
+        const rollout = getRolloutPercent();
+
+        const unhealthy =
+            process.env.NODE_ENV === 'test' &&
+            process.env.CANARY_FAIL_AT !== undefined &&
+            Number(process.env.CANARY_FAIL_AT) === rollout;
+
         return json(res, {
-            status: 'healthy',
-            version: '1.0.0'
+            status: unhealthy ? 'unhealthy' : 'healthy',
+            version: '1.0.0',
+            rollout
+        }, unhealthy ? 503 : 200);
+    }
+
+    // Feature Flag and AB Testing API
+    if (url.pathname === '/api/features') {
+        const user = {
+            id: url.searchParams.get('userId') || 'guest',
+            group: url.searchParams.get('group') || 'normal'
+        };
+
+        return json(res, {
+            user,
+            flags: getFeatureFlags(user),
+            variant: getVariant(user.id),
+            rollout: getRolloutPercent()
         });
     }
 
-   if (url.pathname === '/api/health') {
-    const rollout = getRolloutPercent();
-
-    const unhealthy =
-        process.env.NODE_ENV === 'test' &&
-        Number(process.env.CANARY_FAIL_AT) === rollout;
-
-    return json(res, {
-        status: unhealthy ? 'unhealthy' : 'healthy',
-        version: '1.0.0',
-        rollout
-    }, unhealthy ? 503 : 200);
-}
+    // Event Tracking API
     if (
         url.pathname === '/api/events' &&
         req.method === 'POST'
@@ -87,10 +100,12 @@ const server = http.createServer(async (req, res) => {
         }
     }
 
+    // Experiment Statistics API
     if (url.pathname === '/api/statistics') {
         return json(res, getStatistics());
     }
 
+    // Frontend Dashboard
     if (url.pathname === '/') {
         res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8'
@@ -101,6 +116,7 @@ const server = http.createServer(async (req, res) => {
         ));
     }
 
+    // Not Found
     res.writeHead(404);
     res.end('Not Found');
 });
