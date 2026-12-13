@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
     <title>Feature Flag Dashboard</title>
 
     <style>
@@ -11,7 +12,7 @@
             background: #f1f5f9;
             color: #1e293b;
             text-align: center;
-            padding: 40px 20px;
+            padding: 30px 15px;
         }
 
         .card {
@@ -22,36 +23,251 @@
             border-radius: 12px;
         }
 
+        body.dark {
+            background: #0f172a;
+            color: white;
+        }
+
+        body.dark .card {
+            background: #1e293b;
+        }
+
+        button, input, select {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 6px;
+            border: 1px solid #94a3b8;
+        }
+
         button {
             background: #64748b;
             color: white;
-            padding: 12px 24px;
-            border: none;
-            border-radius: 6px;
             cursor: pointer;
+        }
+
+        .variant-b {
+            background: #2563eb;
+            border-radius: 30px;
+        }
+
+        .on { color: #16a34a; }
+        .off { color: #ef4444; }
+
+        progress {
+            width: 100%;
+        }
+
+        [hidden] {
+            display: none !important;
         }
     </style>
 </head>
+
 <body>
     <h1>Feature Flag Dashboard</h1>
 
     <div class="card">
-        <h2>Feature Flags</h2>
-        <p>Dark Mode: OFF</p>
-        <p>New Dashboard: OFF</p>
-        <p>Beta Feature: OFF</p>
-        <p>New Button: OFF</p>
+        <h2>User Settings</h2>
+
+        <input id="userId" value="user001"
+               maxlength="100">
+
+        <select id="group">
+            <option value="normal">Normal</option>
+            <option value="beta">Beta</option>
+        </select>
+
+        <button id="loadButton">Apply</button>
+        <p id="message"></p>
+    </div>
+
+    <div class="card">
+        <h2 id="dashboardTitle">Dashboard</h2>
+        <div id="flags"></div>
+        <p id="betaFeature" hidden>
+            베타 사용자 전용 기능 활성화
+        </p>
     </div>
 
     <div class="card">
         <h2>A/B Testing</h2>
-        <p>Variant A</p>
-        <button>시작하기</button>
+        <p id="variant">Loading...</p>
+        <button id="abButton" disabled>시작하기</button>
     </div>
 
     <div class="card">
         <h2>Canary Rollout</h2>
-        <p>Rollout: 0%</p>
+        <p id="rollout"></p>
+        <progress id="progress" max="100" value="0">
+        </progress>
+        <p id="canaryStatus"></p>
+        <button id="newFeature" hidden>
+            새로운 기능 체험하기
+        </button>
     </div>
+
+    <div class="card">
+        <h2>Experiment Statistics</h2>
+        <p id="statsA"></p>
+        <p id="statsB"></p>
+    </div>
+
+<script>
+    let currentUser = null;
+
+    async function api(url, options) {
+        const response = await fetch(url, options);
+
+        if (!response.ok) {
+            throw new Error('API request failed');
+        }
+
+        return response.json();
+    }
+
+    async function trackEvent(userId, eventType) {
+        return api('/api/events', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ userId, eventType })
+        });
+    }
+
+    async function loadStatistics() {
+        const stats = await api('/api/statistics');
+
+        for (const variant of ['A', 'B']) {
+            const s = stats[variant];
+
+            document.getElementById(
+                'stats' + variant
+            ).textContent =
+                `${variant}: 노출 ${s.exposures}명, ` +
+                `클릭 ${s.clicks}명, CTR ${s.ctr}%`;
+        }
+    }
+
+    async function loadFeatures() {
+        const userId =
+            document.getElementById('userId').value.trim();
+
+        const group =
+            document.getElementById('group').value;
+
+        const abButton =
+            document.getElementById('abButton');
+
+        const loadButton =
+            document.getElementById('loadButton');
+
+        const message =
+            document.getElementById('message');
+
+        if (!userId) return;
+
+        loadButton.disabled = true;
+        abButton.disabled = true;
+        currentUser = null;
+
+        try {
+            const params = new URLSearchParams({
+                userId, group
+            });
+
+            const data = await api(
+                '/api/features?' + params
+            );
+
+            document.body.classList.toggle(
+                'dark', data.flags.DARK_MODE
+            );
+
+            document.getElementById(
+                'dashboardTitle'
+            ).textContent = data.flags.NEW_DASHBOARD
+                ? 'New Dashboard'
+                : 'Classic Dashboard';
+
+            const flags = document.getElementById('flags');
+            flags.replaceChildren();
+
+            for (const [name, enabled]
+                 of Object.entries(data.flags)) {
+                const p = document.createElement('p');
+
+                p.textContent =
+                    `${name}: ${enabled ? 'ON' : 'OFF'}`;
+
+                p.className = enabled ? 'on' : 'off';
+                flags.appendChild(p);
+            }
+
+            document.getElementById('betaFeature').hidden =
+                !data.flags.BETA_FEATURE;
+
+            document.getElementById('variant').textContent =
+                'Variant ' + data.variant;
+
+            abButton.textContent = data.variant === 'A'
+                ? '시작하기'
+                : '지금 시작하기 →';
+
+            abButton.classList.toggle(
+                'variant-b', data.variant === 'B'
+            );
+
+            document.getElementById('rollout').textContent =
+                'Rollout: ' + data.rollout + '%';
+
+            document.getElementById('progress').value =
+                data.rollout;
+
+            document.getElementById(
+                'canaryStatus'
+            ).textContent = data.flags.NEW_BUTTON
+                ? 'Canary 사용자'
+                : 'Stable 사용자';
+
+            document.getElementById('newFeature').hidden =
+                !data.flags.NEW_BUTTON;
+
+            await trackEvent(userId, 'exposure');
+
+            currentUser = userId;
+            abButton.disabled = false;
+
+            await loadStatistics();
+
+            message.textContent = '설정 적용 완료';
+
+        } catch (error) {
+            message.textContent = 'API 연결 실패';
+        } finally {
+            loadButton.disabled = false;
+        }
+    }
+
+    document.getElementById('loadButton').onclick =
+        loadFeatures;
+
+    document.getElementById('abButton').onclick =
+        async function () {
+            if (!currentUser) return;
+
+            try {
+                await trackEvent(currentUser, 'click');
+                await loadStatistics();
+            } catch {
+                alert('이벤트 기록 실패');
+            }
+        };
+
+    document.getElementById('newFeature').onclick =
+        () => alert('Canary 신기능 활성화 성공');
+
+    loadFeatures();
+</script>
 </body>
 </html>
